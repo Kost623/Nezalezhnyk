@@ -85,6 +85,7 @@ void Cpu::tick() {
     if (oldExMem.valid) {
         newMemWb.valid = true;
         newMemWb.ins = oldExMem.ins;
+        newMemWb.pc = oldExMem.pc;
         if (isLoad(oldExMem.ins.mnemonic)) {
             newMemWb.result = mem_.load(oldExMem.ins.mnemonic, oldExMem.aluResult);
         } else if (isStore(oldExMem.ins.mnemonic)) {
@@ -124,6 +125,7 @@ void Cpu::tick() {
 
         newExMem.valid = true;
         newExMem.ins = ins;
+        newExMem.pc = oldIdEx.pc;
 
         AluOp op = aluOpFor(ins.mnemonic);
         if (op != AluOp::UNSUPPORTED) {
