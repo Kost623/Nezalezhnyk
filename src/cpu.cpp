@@ -182,7 +182,9 @@ void Cpu::tick() {
     if (loadUseStall) {
         newIfId = oldIfId;   // затримуємо ту саму інструкцію в IF/ID ще на такт
         newIdEx = IdExReg{}; // bubble замість неї в ID/EX
-    } else if (!halted_) {
+    } else if (!halted_ && (pc_ + 4 <= mem_.size() || (!oldIfId.valid && !oldIdEx.valid))) {
+        // Вибірка наперед за межі пам'яті не є помилкою, поки старша
+        // інструкція (в ID або EX) ще може зупинити CPU чи змінити pc
         newIfId.valid = true;
         newIfId.raw = mem_.fetchWord(pc_);
         newIfId.pc = pc_;
