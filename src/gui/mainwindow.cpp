@@ -26,6 +26,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     loadBtn_ = new QPushButton(tr("Завантажити програму..."), this);
     stepBtn_ = new QPushButton(tr("Step"), this);
     runBtn_ = new QPushButton(tr("Run"), this);
+    tickBtn_ = new QPushButton(tr("1 такт"), this);
     resetBtn_ = new QPushButton(tr("Reset"), this);
     runLimitBox_ = new QSpinBox(this);
     runLimitBox_->setRange(1, 10'000'000);
@@ -33,6 +34,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     runLimitBox_->setPrefix(tr("ліміт: "));
 
     controls->addWidget(loadBtn_);
+    controls->addWidget(tickBtn_);
     controls->addWidget(stepBtn_);
     controls->addWidget(runBtn_);
     controls->addWidget(runLimitBox_);
@@ -45,6 +47,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     statusLayout->addWidget(pcLabel_);
     statusLayout->addWidget(statusLabel_);
     statusLayout->addStretch();
+
+    pipelineLabel_ = new QLabel(this);
+    pipelineLabel_->setFont(QFont("monospace"));
 
     // --- реєстри + пам'ять поруч ---
     auto* dataLayout = new QHBoxLayout();
@@ -64,12 +69,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     mainLayout->addLayout(controls);
     mainLayout->addLayout(statusLayout);
+    mainLayout->addWidget(pipelineLabel_);
     mainLayout->addLayout(dataLayout, 1);
 
     setCentralWidget(central);
     resize(900, 600);
     setWindowTitle(tr("Nezalezhnyk — симулятор CPU"));
 
+    connect(tickBtn_, &QPushButton::clicked, this, &MainWindow::onTick);
     connect(stepBtn_, &QPushButton::clicked, this, &MainWindow::onStep);
     connect(runBtn_, &QPushButton::clicked, this, &MainWindow::onRun);
     connect(resetBtn_, &QPushButton::clicked, this, &MainWindow::onReset);
@@ -78,14 +85,26 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     refreshView();
 }
 
-void MainWindow::onStep() {
-    if (!cpu_->halted()) cpu_->step();
+// Виконує дію над CPU; помилки (адреса поза пам'яттю) показує вікном.
+void MainWindow::advance(void (*action)(nzk::Cpu&, uint64_t)) {
+    try {
+        action(*cpu_, static_cast<uint64_t>(runLimitBox_->value()));
+    } catch (const std::exception& e) {
+        QMessageBox::warning(this, tr("Помилка виконання"), QString::fromUtf8(e.what()));
+    }
     refreshView();
 }
 
+void MainWindow::onTick() {
+    advance([](nzk::Cpu& cpu, uint64_t) { cpu.tick(); });
+}
+
+void MainWindow::onStep() {
+    advance([](nzk::Cpu& cpu, uint64_t) { cpu.step(); });
+}
+
 void MainWindow::onRun() {
-    cpu_->run(static_cast<uint64_t>(runLimitBox_->value()));
-    refreshView();
+    advance([](nzk::Cpu& cpu, uint64_t limit) { cpu.run(limit); });
 }
 
 void MainWindow::onReset() {
@@ -130,10 +149,30 @@ void MainWindow::refreshView() {
 
     pcLabel_->setText(tr("PC: 0x%1").arg(cpu_->pc(), 16, 16, QLatin1Char('0')));
 
-    QString status = cpu_->halted() ? tr("зупинено") : tr("виконується");
+    QString status = cpu_->finished() ? tr("зупинено")
+                   : cpu_->halted()  ? tr("зупиняється") : tr("виконується");
     if (cpu_->breakpointHit()) status += tr(" (breakpoint)");
     status += tr(" | інструкцій виконано: %1").arg(cpu_->instructionsExecuted());
+    status += tr(" | тактів: %1").arg(cpu_->cyclesExecuted());
     statusLabel_->setText(status);
+
+    // Стадії конвеєра
+    const char* const names[] = {"ID ", "EX ", "MEM", "WB "};
+    const auto stages = cpu_->pipeline();
+    QStringList rows;
+    for (std::size_t i = 0; i < stages.size(); ++i) {
+        QString row = QString("%1: ").arg(names[i]);
+        if (stages[i].valid) {
+            const auto name = nzk::mnemonicName(stages[i].mnemonic);
+            row += QString("0x%1  %2")
+                       .arg(stages[i].pc, 8, 16, QLatin1Char('0'))
+                       .arg(QString::fromUtf8(name.data(), static_cast<int>(name.size())));
+        } else {
+            row += "—";
+        }
+        rows << row;
+    }
+    pipelineLabel_->setText(rows.join('\n'));
 
     // Дамп пам'яті навколо PC: по 8 слів до і після
     QStringList lines;

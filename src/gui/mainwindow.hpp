@@ -17,6 +17,7 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
 
 private slots:
+    void onTick();
     void onStep();
     void onRun();
     void onReset();
@@ -24,6 +25,7 @@ private slots:
 
 private:
     void refreshView();
+    void advance(void (*action)(nzk::Cpu&, uint64_t));
 
     static constexpr uint64_t kMemorySize = 1 << 20; // 1 МіБ для MVP
 
@@ -35,6 +37,8 @@ private:
     QPlainTextEdit* memView_ = nullptr;
     QLabel* pcLabel_ = nullptr;
     QLabel* statusLabel_ = nullptr;
+    QLabel* pipelineLabel_ = nullptr;
+    QPushButton* tickBtn_ = nullptr;
     QPushButton* stepBtn_ = nullptr;
     QPushButton* runBtn_ = nullptr;
     QPushButton* resetBtn_ = nullptr;
