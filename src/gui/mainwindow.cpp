@@ -23,7 +23,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     // --- панель керування ---
     auto* controls = new QHBoxLayout();
-    loadBtn_ = new QPushButton(tr("Завантажити програму..."), this);
+    loadBtn_ = new QPushButton(tr("Відкрити..."), this);
     stepBtn_ = new QPushButton(tr("Step"), this);
     runBtn_ = new QPushButton(tr("Run"), this);
     tickBtn_ = new QPushButton(tr("1 такт"), this);
@@ -59,6 +59,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     regView_ = new QTableView(this);
     regView_->setModel(regModel_);
     regView_->horizontalHeader()->setStretchLastSection(true);
+    regView_->verticalHeader()->hide(); // імена регістрів уже є в першій колонці
+    regView_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    regView_->setMinimumWidth(300);     // щоб 64-бітне значення вміщалося повністю
 
     memView_ = new QPlainTextEdit(this);
     memView_->setReadOnly(true);
